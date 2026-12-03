@@ -52,7 +52,7 @@ class Offline633
         var asm=typeof(GPTStuntGrowthSettings).Assembly;
         Check(!asm.GetReferencedAssemblies().Any(a=>a.Name=="ChangeCompany"),"Change Company stays optional; no assembly dependency");
         Check(typeof(GPTStuntGrowthSettings).Name=="GPTStuntGrowthSettings","Unique native settings save lookup key");
-        Check(asm.GetName().Version.ToString()=="1.75.644.0","Assembly version");
+        Check(asm.GetName().Version.ToString()=="1.75.646.0","Assembly version");
         foreach(string removed in new[]{"Employees","MaximumCustomers","HireAllAvailableJobs","Lifespan","Abandonment","Staff","Income","IncomeTarget","Efficiency"})
             Check(typeof(GPTStuntGrowthSettings).GetProperty(removed)==null,"Retired setting absent: "+removed);
         Check(asm.GetType("StuntYourGrowth.CustomerHooks")==null && asm.GetType("StuntYourGrowth.HiringGuard")==null,"Retired simulation hooks absent");

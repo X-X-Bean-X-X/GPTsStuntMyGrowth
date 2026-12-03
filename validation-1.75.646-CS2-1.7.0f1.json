@@ -1,0 +1,44 @@
+{
+  "mod": "GPT's Puppet Master by X_Bean_X",
+  "version": "1.75.646",
+  "gameVersion": "1.7.0f1",
+  "referenceGameAssemblySHA256": "7e90cbafeccca140f70e91fd7f57c5c4bda5c1a7797187eb01bc05f6593b2760",
+  "sourceBaseline": "63456bdffeb6b20d3b5981f3da2fc03fbab0a282",
+  "compiler": "Roslyn with installed CS2 assemblies",
+  "officialPostProcessing": true,
+  "assemblyLoadedAtMainMenu": true,
+  "gameplayScenarioRetested": false,
+  "existingRegressionSuite": true,
+  "releaseArchive": "Puppet Master 1.75.646 Windows.zip",
+  "archiveSHA256": "225f5d16bfeab556d380c8ace8aced7f4c46adf84dfd8fe6c6debff1540b2a9f",
+  "files": [
+    {
+      "name": "0Harmony.dll",
+      "sha256": "d04ec5b2590dd1bbb57f0f11dc417b1a5bebbb36b1f97006d35f2d87c3a2a69f"
+    },
+    {
+      "name": "ChicagoPopulationHold20261007_win_x86_64.dll",
+      "sha256": "a3c887ad8af69e0551aa3f1d11aa9b4404a505f28e5f43650a053a105d08a4ff"
+    },
+    {
+      "name": "ChicagoPopulationHold20261007.dll",
+      "sha256": "2ae525b4ddebf9619d3caf5e33cb539d6979c30a553815010037b33a187fdca0"
+    },
+    {
+      "name": "GPTPuppetMasterRiverfront.png",
+      "sha256": "fa6af00d0cf299fc2182354d52e9554eb3373945f71cfede3242ccc6c33fc2e8"
+    },
+    {
+      "name": "GPTStuntGrowthSkyline.svg",
+      "sha256": "094255214bf438128d8f6175a4ee4fef2140e40f96bfbc85554687a53b2e1f17"
+    },
+    {
+      "name": "GPTStuntYourGrowth.mjs",
+      "sha256": "0ddc64f36905047368926f30bfe64909deee1cdae33e3b4811ce3d93aa1347f9"
+    },
+    {
+      "name": "Harmony-LICENSE.txt",
+      "sha256": "407ddd98200c9f17f49942b5a7791e288a2bd553b59bf2f462db87dbb21c50bc"
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 # GPT's Puppet Master by X_Bean_X
 
+## Compatibility release 1.75.646
+
+Built for Cities: Skylines II 1.7.0f1 on Windows. The existing mod name and settings identifiers carry forward.
+
 A Cities: Skylines II code mod for Windows. Use the full-color **Puppet Master riverfront** button in the upper-left toolbar to open **GPT's Puppet Master** in Options.
 
 ## Buildings
