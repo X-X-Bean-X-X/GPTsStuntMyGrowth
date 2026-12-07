@@ -1,10 +1,10 @@
 # GPT's Puppet Master by X_Bean_X
 
-## Compatibility release 1.75.646
+## Toolbar and citizen travel update 1.75.647
 
 Built for Cities: Skylines II 1.7.0f1 on Windows. The existing mod name and settings identifiers carry forward.
 
-A Cities: Skylines II code mod for Windows. Use the full-color **Puppet Master riverfront** button in the upper-left toolbar to open **GPT's Puppet Master** in Options.
+A Cities: Skylines II code mod for Windows. Click the **Puppet Master riverfront** icon in the upper-left toolbar to open the mod's settings submenu. **Enable Mod** and **Citizen Transportation** are at the top. Expand a group for the other controls or choose **Full Options** to open the game's Options page.
 
 ## Buildings
 
@@ -50,7 +50,13 @@ Fresh defaults and Enable All Options select Freeze for Employment, so recruitme
 
 The Employee Count, Maximum Customers, Hire All Available Jobs, Protect Lifespan, Freeze Abandonment, City-Service Staffing, Protect Efficiency and Income controls have been removed. Old saved keys are ignored. Shopping and ordinary business hiring use their normal game behavior; Daily Customers still controls the reported customer statistic. Worker training and a workforce status panel are not included.
 
-**Prefer Public Transportation** tries available public transport, walking and cycling before driving or taxis for new citizen routes. If that route search fails, the exact original route choices are tried once. Vehicle/service/freight path requests are excluded. Existing trips continue. This does not create routes, vehicles or capacity, and routes with no suitable transit can require a second path search.
+**Citizen Transportation** controls new citizen trip searches.
+
+- **Normal** uses the game's travel choices.
+- **Prefer Public Transportation** tries transit, walking or cycling first. It tries the game's original choices once if that search fails.
+- **Public Transportation Only** allows transit, walking and cycling, including trips made entirely on foot or by bike. A trip can fail if none of those options provides a route.
+
+The old checkbox carries over as **Prefer Public Transportation** when checked and **Normal** when unchecked. **Enable All Options** selects the preference mode. Existing trips, service vehicles, deliveries and freight retain their normal behavior. Transit routes and capacity are still provided by the city.
 
 **Maximum Resources Available** periodically replenishes business inputs, shop goods and city-service supplies within native inventory limits. Industrial inputs leave capacity for output. Money is excluded. Native extraction uses a temporary resource-map copy so existing oil, ore, fertility and fish deposits are not depleted by extraction; normal production bookkeeping continues. It does not create deposits on barren ground, regrow trees, or remove pollution effects.
 

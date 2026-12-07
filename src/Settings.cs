@@ -17,12 +17,15 @@ namespace StuntYourGrowth
         internal const string TargetGroup = "MaximizeTargets";
         internal const string BulkGroup = "BulkActions";
         internal const string CheckboxGroup = "Checkboxes";
+        internal const int CurrentDefaultsVersion = 11;
 
         [SettingsUIHidden] public int DefaultsVersion { get; set; }
 
         public GPTStuntGrowthSettings(IMod mod) : base(mod) { SetDefaults(); }
 
         [SettingsUISection(MasterGroup)] public bool Enabled { get; set; }
+
+        [SettingsUISection(ModeGroup)] public CitizenTransportMode CitizenTransportation { get; set; }
 
         private CityGrowthMode cityGrowth;
         private bool industrialOutput, civicOutput, maximumHouseholds;
@@ -102,7 +105,7 @@ namespace StuntYourGrowth
         [SettingsUISection(CheckboxGroup)] public bool UpkeepCosts { get; set; }
         [SettingsUISection(CheckboxGroup)] public bool Garbage { get; set; }
         [SettingsUISection(CheckboxGroup)] public bool RentCollection { get; set; }
-        [SettingsUISection(CheckboxGroup)] public bool PreferPublicTransportation { get; set; }
+        [SettingsUIHidden] public bool PreferPublicTransportation { get; set; }
         [SettingsUISection(CheckboxGroup)] public bool Condition { get; set; }
         [SettingsUISection(CheckboxGroup)] public bool Attractiveness { get; set; }
         [SettingsUISection(CheckboxGroup)] public bool Comfort { get; set; }
@@ -148,7 +151,7 @@ namespace StuntYourGrowth
             Vacancy = enabled;
             Enabled = enabled;
             UnlimitedElectricity = UnlimitedSewer = UnlimitedWater = enabled;
-            PreferPublicTransportation = enabled;
+            PreferPublicTransportation = false; // Retired checkbox, migration input only.
             SetTransportFleets(enabled);
             UnlimitedPublicTransportVehicles = false; // Retired combined switch; migration input only.
             MaximumResources = MaximumStorage = enabled;
@@ -184,6 +187,7 @@ namespace StuntYourGrowth
         private void SetAllOptions(bool enabled)
         {
             CityGrowth = CityGrowthMode.Freeze;
+            CitizenTransportation = enabled ? CitizenTransportMode.PreferPublicTransportation : CitizenTransportMode.Normal;
             SetCheckboxes(enabled);
             Schooling = enabled ? SchoolMode.Freeze : SchoolMode.Normal;
             Customers = enabled ? CustomerMode.Freeze : CustomerMode.Normal;
@@ -196,6 +200,7 @@ namespace StuntYourGrowth
         {
             SetAllOptions(true);
             SetCheckboxes(false);
+            CitizenTransportation = CitizenTransportMode.Normal;
             Enabled = true;
         }
 
@@ -205,7 +210,7 @@ namespace StuntYourGrowth
             CustomerTarget = 1000;
             ProfitTarget = 10000;
             LandValueTarget = 100;
-            DefaultsVersion = 10;
+            DefaultsVersion = CurrentDefaultsVersion;
         }
 
         internal void SetDemandControls(bool enabled)
@@ -216,6 +221,7 @@ namespace StuntYourGrowth
 
         internal void PrepareUpgrade(int savedVersion)
         {
+            if (savedVersion < 11) PreferPublicTransportation = savedVersion >= 2;
             if (savedVersion < 10) { SetDemandControls(false); MaximumHouseholds=false; }
             if (savedVersion == 0) UseLegacyDefaults();
             // Schema 8 omitted true because the combined switch defaulted to true.
@@ -254,7 +260,11 @@ namespace StuntYourGrowth
             if (!Enum.IsDefined(typeof(EmploymentMode), Jobs)) Jobs = EmploymentMode.Normal;
             if (!Enum.IsDefined(typeof(LandValueMode), LandValue)) LandValue = LandValueMode.Normal;
             BoostOutsideWorkers = RentAmount = false;
-            DefaultsVersion = 10;
+            if (savedVersion < 11)
+                CitizenTransportation = PreferPublicTransportation ? CitizenTransportMode.PreferPublicTransportation : CitizenTransportMode.Normal;
+            if (!Enum.IsDefined(typeof(CitizenTransportMode), CitizenTransportation)) CitizenTransportation = CitizenTransportMode.Normal;
+            PreferPublicTransportation = false;
+            DefaultsVersion = CurrentDefaultsVersion;
         }
 
     }
@@ -278,7 +288,7 @@ namespace StuntYourGrowth
                 labels[s.GetOptionLabelLocaleID(name)] = title;
                 labels[s.GetOptionDescLocaleID(name)] = description;
             }
-            Add(nameof(GPTStuntGrowthSettings.EnableAllCheckboxes), "Enable All Options", "\u2022 Turn the mod on and set every dropdown to Freeze.\n\n\u2022 Turn on the other checkboxes, including unlimited utilities.\n\n\u2022 The two building output options stay off because population growth is frozen.\n\n\u2022 Keep your target numbers. Do not run either reset button.\n\n\u2022 Maximum Households also stays off while population growth is frozen. Demand controls wait while Demand+ is enabled.");
+            Add(nameof(GPTStuntGrowthSettings.EnableAllCheckboxes), "Enable All Options", "\u2022 Turn the mod on. Set City Growth, statistics and Schooling to Freeze.\n\n\u2022 Set Citizen Transportation to Prefer Public Transportation. Strict travel is not selected.\n\n\u2022 Turn on the other checkboxes, including unlimited utilities.\n\n\u2022 The two building output options stay off because population growth is frozen.\n\n\u2022 Keep your target numbers. Do not run either reset button.\n\n\u2022 Maximum Households also stays off while population growth is frozen. Demand controls wait while Demand+ is enabled.");
             Add(nameof(GPTStuntGrowthSettings.DisableAllCheckboxes), "Disable All Options", "\u2022 Turn the mod and all checkboxes off.\n\n\u2022 Set dropdowns to Normal where that choice exists.\n\n\u2022 City Growth still shows Freeze, but has no effect while the mod is off.\n\n\u2022 Keep your target numbers. Do not run either reset button.");
             Add(nameof(GPTStuntGrowthSettings.Enabled), "Enable Mod", "\u2022 On: use the settings you choose below.\n\n\u2022 Off: stop this mod from changing the simulation.\n\n\u2022 Your choices are saved. The game takes over as it updates.\n\n\u2022 Turning this off does not undo changes already made.");
             Add(nameof(GPTStuntGrowthSettings.RemoveDead), "Remove the Dead & Decaying", "\u2022 Remove dead citizens who are waiting to be picked up, a few at a time.\n\n\u2022 Leave living citizens alone.\n\n\u2022 Let current hearses and deathcare services finish their work.\n\n\u2022 Do not empty cemeteries or send bodies to another city.\n\n\u2022 Removed bodies do not come back when you turn this off.");
@@ -311,7 +321,7 @@ namespace StuntYourGrowth
             Add(nameof(GPTStuntGrowthSettings.MaxIndustrialOutput), "Maximize Occupancy & Production Output of Industrials Buildings", "\u2022 Help fill empty industrial buildings and warehouses, and recruit workers for their normal number of jobs.\n\n\u2022 Production still needs real workers, materials, storage and access. Full output is not guaranteed.\n\n\u2022 This takes priority over Employment Freeze for these buildings.\n\n\u2022 Separate supply and utility options still work.\n\n\u2022 Freeze Population Growth turns this off and locks it. Other growth modes unlock it.\n\n\u2022 You can choose this while Enable Mod is off, but it only works when the mod is on.\n\n\u2022 Custom job counts from Change Company take priority.\n\n\u2022 Frozen schooling can leave too few trained workers.\n\n\u2022 Recruitment cannot promise workers with the right education.");
             Add(nameof(GPTStuntGrowthSettings.MaxCivicOutput), "Maximize Occupancy & Services Output of Civic Buildings", "\u2022 Help city-service buildings recruit workers for their normal number of jobs.\n\n\u2022 Do not add students, patients or prisoners. School staffing still follows enrollment.\n\n\u2022 Services still need staff, money, supplies, utilities and access. Full output is not guaranteed.\n\n\u2022 This takes priority over Employment Freeze for these buildings.\n\n\u2022 Separate supply and utility options still work.\n\n\u2022 Freeze Population Growth turns this off and locks it. Other modes unlock it.\n\n\u2022 Enable Mod must be on for it to work.\n\n\u2022 Frozen schooling can leave too few trained workers.\n\n\u2022 Recruitment cannot promise workers with the right education.");
             Add(nameof(GPTStuntGrowthSettings.MaximumShopping), "Maximize Shopping Activity", "\u2022 Give households more chances to go shopping.\n\n\u2022 They still need goods, money, time and a route to the shop.\n\n\u2022 Purchases use real goods and payments. Sales are not guaranteed.\n\n\u2022 More shopping can create more traffic.");
-            Add(nameof(GPTStuntGrowthSettings.PreferPublicTransportation), "Prefer Public Transportation", "\u2022 For new trips, try public transport, walking or cycling before cars and taxis.\n\n\u2022 If no route works, try the usual travel choices.\n\n\u2022 Existing trips continue. This does not add routes, vehicles or seats.\n\n\u2022 Service and delivery vehicles keep their normal routes.");
+            Add(nameof(GPTStuntGrowthSettings.CitizenTransportation), "Citizen Transportation", "\u2022 Normal uses the game's usual travel choices.\n\n\u2022 Prefer Public Transportation tries transit, walking or cycling first. Cars and taxis are available if that route fails.\n\n\u2022 Public Transportation Only blocks cars and taxis when planning new citizen trips. Walking and cycling are allowed for the whole trip.\n\n\u2022 A missing route can prevent travel to work, school or shops. More vehicles do not create missing routes or connections.\n\n\u2022 Existing journeys continue. Service, delivery, emergency and freight vehicles keep their normal routes.");
             Add(nameof(GPTStuntGrowthSettings.Residents), "Protect Residents", "\u2022 Stop households from moving away.\n\n\u2022 Pause the game's checks that cause citizens to die.\n\n\u2022 This does not revive people who are already dead.");
             Add(nameof(GPTStuntGrowthSettings.Age), "Freeze Citizen Age", "\u2022 Keep citizens at their current age.\n\n\u2022 Stop them from moving into the next age group.\n\n\u2022 This can limit the number of children who grow up to become workers.");
             Add(nameof(GPTStuntGrowthSettings.Health), "Protect Health", "\u2022 Keep residents' health from dropping.\n\n\u2022 Health can still improve.");
@@ -359,6 +369,9 @@ namespace StuntYourGrowth
             labels[s.GetEnumValueLocaleID(SchoolMode.Freeze)] = "Freeze Schooling As Is";
             labels[s.GetEnumValueLocaleID(SchoolMode.EnrollmentOnly)] = "Enrollment Only";
             labels[s.GetEnumValueLocaleID(SchoolMode.NoAdmissions)] = "Normal Schooling | No Admissions";
+            labels[s.GetEnumValueLocaleID(CitizenTransportMode.Normal)] = "Normal";
+            labels[s.GetEnumValueLocaleID(CitizenTransportMode.PreferPublicTransportation)] = "Prefer Public Transportation";
+            labels[s.GetEnumValueLocaleID(CitizenTransportMode.PublicTransportationOnly)] = "Public Transportation Only";
             return labels;
         }
         public void Unload() { }

@@ -1,13 +1,13 @@
 GPT's Puppet Master by X_Bean_X
 
-Open Options with the riverfront icon.
+Click the riverfront icon for the settings submenu.
 
-For Windows. Version 1.75.644 supports Cities: Skylines II 1.6.4f1.
+For Windows. Version 1.75.647 supports Cities: Skylines II 1.7.0f1.
 
 GETTING STARTED
 
 • Enable Mod switches all mod effects on or off.
-• Six dropdowns control growth, customers, employment, land value, profit and schooling.
+• Dropdowns for growth, customers, employment, land value, profit, schooling and citizen travel.
 • Target sliders work only with Maximize selected and the mod enabled.
 • First-install defaults set all dropdowns to Freeze. Checkboxes start on except the two building output controls and Maximum Households, which Freeze Population Growth disables.
 • Enable All Options applies defaults and keeps targets. Disable All Options turns the mod off and selects Normal where available. Neither runs a reset.
@@ -111,9 +111,12 @@ These controls do not reopen abandoned buildings. Fire, disasters and manual bul
 
 TRAVEL, RESOURCES AND STORAGE
 
-Prefer Public Transportation tries transit, walking and cycling first on new citizen routes, then normal choices if needed. Existing trips and service/freight requests stay unchanged. No routes or vehicles are added; failed searches add routing work.
+Citizen Transportation
+• Normal uses the game's usual travel choices.
+• Prefer Public Transportation tries transit, walking or cycling before cars and taxis.
+• Public Transportation Only allows transit, walking and cycling for whole trips. Trips can fail without a route.
 
-Separate Unlimited switches supply requested Airline Vehicles, Buses, Ferries, Ships, Subways, Trains and Trams. Line targets and schedules stay unchanged. Providers, suitable vehicles, access and servicing still matter. Shared cargo providers and vehicle-making upgrades keep native limits. More vehicles add traffic and simulation work. Switching off restores native limits and may withdraw surplus vehicles. The old combined choice carries over; versions before that switch start these off.
+Existing trips and service and freight routes continue. Separate Unlimited switches supply requested passenger vehicles. Lines still need routes, access and providers. Shared cargo providers keep native limits. Switching off may withdraw surplus vehicles. The old combined choice carries over.
 
 Maximum Resources Available refills business materials, shop goods and service supplies within normal inventory limits, leaving room for industrial output. It prevents extraction from depleting existing oil, ore, fertile land and fish. It adds no money or deposits, regrows no trees and removes no pollution effects.
 

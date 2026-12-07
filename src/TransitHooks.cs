@@ -31,31 +31,42 @@ namespace StuntYourGrowth
             patch.Patch(results, prefix: new HarmonyMethod(typeof(TransitHooks), nameof(BeforeResults)));
         }
 
-        internal static bool TryPrefer(PathfindParameters original, out PathfindParameters preferred)
+        internal static bool TryRoute(PathfindParameters original, CitizenTransportMode mode, out PathfindParameters allowed)
         {
-            preferred = original;
+            allowed = original;
             const PathMethod transit = PathMethod.PublicTransportDay | PathMethod.PublicTransportNight;
             const PathMethod driving = PathMethod.Road | PathMethod.MediumRoad | PathMethod.Taxi;
-            if ((original.m_Methods & transit) == 0 || (original.m_Methods & PathMethod.Pedestrian) == 0 ||
-                (original.m_Methods & driving) == 0 ||
+            const PathMethod parking = PathMethod.Parking | PathMethod.SpecialParking;
+            if (mode != CitizenTransportMode.PreferPublicTransportation && mode != CitizenTransportMode.PublicTransportationOnly) return false;
+            // Pedestrian-capable citizen requests are trip planning, not vehicle-only reroutes.
+            // Strict mode also covers walking/cycling trips with no transit method available.
+            if ((original.m_Methods & PathMethod.Pedestrian) == 0 ||
+                (original.m_Methods & (driving | parking)) == 0 ||
                 (original.m_PathfindFlags & (PathfindFlags.IgnorePath | PathfindFlags.SkipPathfind)) != 0) return false;
+            if (mode == CitizenTransportMode.PreferPublicTransportation &&
+                ((original.m_Methods & transit) == 0 || (original.m_Methods & driving) == 0)) return false;
             // Preserve walking/bicycling connections and the day/night route availability mask.
-            preferred.m_Methods &= ~(driving | PathMethod.Parking | PathMethod.SpecialParking);
+            allowed.m_Methods &= ~(driving | parking);
             return true;
         }
 
         static void BeforeEnqueue(PathfindQueueSystem __instance, PathfindAction action, Entity owner, ref JobHandle dependencies, ref object system)
         {
-            if (system is Request || !Runtime.Playing || !Runtime.Options.PreferPublicTransportation ||
+            if (system is Request || !Runtime.Playing || Runtime.Options.CitizenTransportation == CitizenTransportMode.Normal ||
                 !__instance.EntityManager.HasComponent<Citizen>(owner)) return;
             dependencies.Complete();
+            var mode = Runtime.Options.CitizenTransportation;
             var original = action.data.m_Parameters;
-            if (!TryPrefer(original, out var preferred)) return;
-            system = new Request { System = system, Original = original };
-            action.data.m_Parameters = preferred;
+            if (!TryRoute(original, mode, out var allowed)) return;
+            if (mode == CitizenTransportMode.PreferPublicTransportation)
+                system = new Request { System = system, Original = original };
+            action.data.m_Parameters = allowed;
         }
 
         internal static bool NeedsFallback(PathfindResult result) => result.m_Duration < 0f || result.m_ErrorCode != ErrorCode.None;
+
+        internal static bool AllowsPendingPreferenceFallback(CitizenTransportMode current, bool active) =>
+            !active || current != CitizenTransportMode.PublicTransportationOnly;
 
         static void BeforeResults(PathfindResultSystem __instance, PathfindQueueSystem.ActionList<PathfindAction> list)
         {
@@ -68,7 +79,9 @@ namespace StuntYourGrowth
                     item.m_Action.data.m_State != PathfindActionState.Completed) continue;
                 item.m_Dependencies.Complete();
                 ref var data = ref item.m_Action.data;
-                if (request.Fallback || (data.m_Result.Length > 0 && !NeedsFallback(data.m_Result[0])))
+                if (request.Fallback ||
+                    !AllowsPendingPreferenceFallback(Runtime.Options?.CitizenTransportation ?? CitizenTransportMode.Normal, Runtime.Playing) ||
+                    (data.m_Result.Length > 0 && !NeedsFallback(data.m_Result[0])))
                 {
                     item.m_System = request.System;
                     list.m_Items[i] = item;

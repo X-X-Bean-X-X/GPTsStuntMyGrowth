@@ -21,6 +21,49 @@ class Offline633
     static GPTStuntGrowthSettings NewSettings() { var s=(GPTStuntGrowthSettings)FormatterServices.GetUninitializedObject(typeof(GPTStuntGrowthSettings));s.SetDefaults();return s; }
     static void SetAll(GPTStuntGrowthSettings s,bool enabled) { typeof(GPTStuntGrowthSettings).GetMethod("SetAllOptions",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(s,new object[]{enabled}); }
     static IEnumerable<PropertyInfo> Controls => typeof(GPTStuntGrowthSettings).GetProperties().Where(p=>p.DeclaringType==typeof(GPTStuntGrowthSettings) && p.CustomAttributes.Any(a=>a.AttributeType.Name=="SettingsUISectionAttribute"));
+
+    static void CheckToolbarSettings(IReadOnlyDictionary<string, string> labels)
+    {
+        const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+        var settings = NewSettings();
+        var toolbar = settings.GetType().Assembly.GetType("StuntYourGrowth.ToolbarSystem", true);
+        var controls = (System.Collections.IDictionary)toolbar.GetField("Controls", hidden).GetValue(null);
+        Check(Controls.Select(property => property.Name).OrderBy(name => name)
+            .SequenceEqual(controls.Keys.Cast<string>().OrderBy(name => name)), "Toolbar includes every visible setting");
+
+        object Describe(string name)
+        {
+            var control = controls[name];
+            return control.GetType().GetMethod("Describe", instance).Invoke(control, new object[] { settings, labels });
+        }
+
+        bool Set(string name, int value)
+        {
+            var control = controls[name];
+            return (bool)control.GetType().GetMethod("TrySet", instance).Invoke(control, new object[] { settings, value });
+        }
+
+        object Get(object descriptor, string name) => descriptor.GetType().GetProperty(name).GetValue(descriptor);
+
+        var travel = Describe("CitizenTransportation");
+        Check((string)Get(travel, "kind") == "dropdown", "Toolbar travel control is a dropdown");
+        var choices = ((Array)Get(travel, "choices")).Cast<object>();
+        Check(choices.Select(choice => (string)Get(choice, "label")).SequenceEqual(
+            new[] { "Normal", "Prefer Public Transportation", "Public Transportation Only" }), "Toolbar travel labels match Options");
+        Check(!Set("CitizenTransportation", 3) && settings.CitizenTransportation == CitizenTransportMode.PreferPublicTransportation,
+            "Unknown toolbar travel choice leaves settings unchanged");
+        Check(Set("CitizenTransportation", 2) && settings.CitizenTransportation == CitizenTransportMode.PublicTransportationOnly,
+            "Toolbar writes the shared native travel setting");
+        Check(!Set("CitizenTransportation", 2), "Same toolbar value does not write again");
+        Check(!Set("CustomerTarget", 2000), "Disabled numeric target rejects toolbar writes");
+        settings.Customers = CustomerMode.Maximize;
+        Check(!Set("CustomerTarget", 100001) && Set("CustomerTarget", 2000) && settings.CustomerTarget == 2000,
+            "Toolbar target enforces native numeric bounds");
+        Check(!Set("Enabled", -1) && Set("Enabled", 0) && !settings.Enabled, "Toolbar updates the native master switch");
+        Check((string)Get(Describe("ResetVacancy"), "kind") == "action" && !Set("ResetVacancy", 0),
+            "Reset control requires an explicit action");
+    }
+
     static List<CodeInstruction> ReadIL(MethodInfo method)
     {
         // Decode without activating Harmony's Mono-specific detour runtime in this .NET host.
@@ -52,7 +95,7 @@ class Offline633
         var asm=typeof(GPTStuntGrowthSettings).Assembly;
         Check(!asm.GetReferencedAssemblies().Any(a=>a.Name=="ChangeCompany"),"Change Company stays optional; no assembly dependency");
         Check(typeof(GPTStuntGrowthSettings).Name=="GPTStuntGrowthSettings","Unique native settings save lookup key");
-        Check(asm.GetName().Version.ToString()=="1.75.646.0","Assembly version");
+        Check(asm.GetName().Version.ToString()=="1.75.647.0","Assembly version");
         foreach(string removed in new[]{"Employees","MaximumCustomers","HireAllAvailableJobs","Lifespan","Abandonment","Staff","Income","IncomeTarget","Efficiency"})
             Check(typeof(GPTStuntGrowthSettings).GetProperty(removed)==null,"Retired setting absent: "+removed);
         Check(asm.GetType("StuntYourGrowth.CustomerHooks")==null && asm.GetType("StuntYourGrowth.HiringGuard")==null,"Retired simulation hooks absent");
@@ -80,13 +123,13 @@ class Offline633
         var s=NewSettings();
         var toggles=Controls.Where(p=>p.CanRead && p.PropertyType==typeof(bool)).ToArray();
         var modes=Controls.Where(p=>p.PropertyType.IsEnum).ToArray();
-        Check(modes.Length==6,"Six dropdowns after Income removal");
-        Check(toggles.Length==44,"44 checkboxes including demand and household controls");
+        Check(modes.Length==7,"Seven dropdowns including citizen transportation");
+        Check(toggles.Length==43,"43 checkboxes after replacing transit preference");
         foreach(var p in toggles) Check((bool)p.GetValue(s)==(p.Name!="MaxIndustrialOutput" && p.Name!="MaxCivicOutput" && p.Name!="MaximumHouseholds"),"First-load toggle with freeze-growth interlock "+p.Name);
-        foreach(var p in modes) Check(p.GetValue(s).ToString()=="Freeze","First-load dropdown "+p.Name);
+        foreach(var p in modes) Check(p.GetValue(s).ToString()==(p.Name=="CitizenTransportation"?"PreferPublicTransportation":"Freeze"),"First-load dropdown "+p.Name);
         Check(typeof(GPTStuntGrowthSettings).GetProperty("LegacyHold")==null,"Retired city hold still exposed");
         var ordered=Controls.ToArray();
-        Check(ordered[0].Name=="Enabled" && ordered[1].Name=="CityGrowth","Master then dropdown order");
+        Check(ordered[0].Name=="Enabled" && ordered[1].Name=="CitizenTransportation" && ordered[2].Name=="CityGrowth","Master then dropdown order");
         Check(ordered[0].CustomAttributes.Any(a=>a.AttributeType.Name=="SettingsUISectionAttribute" && (string)a.ConstructorArguments[0].Value=="MasterControls"),"Master section");
         Check(!Controls.Any(p=>p.Name=="Growth" || p.Name=="MaximumOccupancy" || p.Name=="MaximumShopping"),"Replaced checkboxes are hidden migration inputs only");
         var groups=typeof(GPTStuntGrowthSettings).CustomAttributes.Single(a=>a.AttributeType.Name=="SettingsUIGroupOrderAttribute");
@@ -97,7 +140,7 @@ class Offline633
         {
             SetAll(s,enabled);
             foreach(var p in toggles) Check((bool)p.GetValue(s)==(enabled && p.Name!="MaxIndustrialOutput" && p.Name!="MaxCivicOutput" && p.Name!="MaximumHouseholds"),"Bulk toggles respect freeze-growth interlocks "+p.Name);
-            foreach(var p in modes) Check(p.GetValue(s).ToString()==(p.Name=="CityGrowth" || enabled?"Freeze":"Normal"),"Bulk mode "+p.Name);
+            foreach(var p in modes) Check(p.GetValue(s).ToString()==(p.Name=="CitizenTransportation"?(enabled?"PreferPublicTransportation":"Normal"):(p.Name=="CityGrowth" || enabled?"Freeze":"Normal")),"Bulk mode "+p.Name);
         }
         var values=Controls.Where(p=>p.CanRead && p.Name!="Enabled").ToDictionary(p=>p.Name,p=>p.GetValue(s));
         s.Enabled=false;
@@ -154,7 +197,7 @@ class Offline633
             var expectedJob=jobs==4?EmploymentMode.Normal:boost?EmploymentMode.BoostOutsideWorkers:jobs==3?EmploymentMode.Normal:(EmploymentMode)jobs;
             Check(old.Jobs==expectedJob,"Removed employment Zero migrates to Normal");
             Check(old.LandValue==(rent && land==4?LandValueMode.ZeroFreezeRent:(LandValueMode)land),"Rent migration preserves land choice without silently zeroing it");
-            Check(!old.BoostOutsideWorkers && !old.RentAmount && old.DefaultsVersion==10,"Legacy switches cannot remain active");
+            Check(!old.BoostOutsideWorkers && !old.RentAmount && old.DefaultsVersion==11,"Legacy switches cannot remain active");
         }
         foreach(var mode in Enum.GetValues(typeof(ValueMode)).Cast<ValueMode>())
         {
@@ -330,6 +373,7 @@ class Offline633
             Check((int)after.m_Flags==(flags&~8) && after.m_Timer==17 && after.m_HealthcareRequest==Unity.Entities.Entity.Null,"Retired corpse request preserves death, health flags and timer");
         }
         foreach(var p in Controls) Check(labels.ContainsKey(s.GetOptionLabelLocaleID(p.Name)),"Missing label "+p.Name);
+        CheckToolbarSettings(labels);
         var dropdownLabels=modes.Select(p=>label(p.Name)).ToArray();
         Check(dropdownLabels.SequenceEqual(dropdownLabels.OrderBy(x=>x,StringComparer.OrdinalIgnoreCase)),"Alphabetical dropdowns");
         var checkboxLabels=toggles.Where(p=>p.Name!="Growth" && p.Name!="RemoveDead").Where(p=>p.CustomAttributes.Any(a=>a.AttributeType.Name=="SettingsUISectionAttribute" && (string)a.ConstructorArguments[0].Value=="Checkboxes")).Select(p=>label(p.Name)).ToArray();
@@ -415,7 +459,7 @@ class Offline633
             JSON.WriteInto(JSON.Load(legacy),ref migrated);finishUpgrade.Invoke(migrated,new object[]{version});
             bool expected=version==8 && !legacy.Contains("false");
             foreach(string name in fleetNames)Check((bool)typeof(GPTStuntGrowthSettings).GetProperty(name).GetValue(migrated)==expected,"Split migration "+version+" "+legacy+" "+name);
-            Check(!migrated.UnlimitedPublicTransportVehicles && migrated.DefaultsVersion==10,"Legacy fleet switch cleared after migration");
+            Check(!migrated.UnlimitedPublicTransportVehicles && migrated.DefaultsVersion==11,"Legacy fleet switch cleared after migration");
         }
         var reloaded=NewSettings();prepareUpgrade.Invoke(reloaded,new object[]{9});
         JSON.WriteInto(JSON.Load("{\"UnlimitedBuses\":false,\"UnlimitedFerries\":false,\"UnlimitedPublicTransportVehicles\":true}"),ref reloaded);
@@ -471,23 +515,75 @@ class Offline633
             Check(changed.Count(x=>(x.operand as MethodInfo)?.DeclaringType==demandHooks)==1,"One compatible demand scheduler hook: "+type.Name);
         }
         var transit=asm.GetType("StuntYourGrowth.TransitHooks");
-        var prefer=transit.GetMethod("TryPrefer",hidden);
+        var route=transit.GetMethod("TryRoute",hidden);
         foreach(PathMethod time in new[]{PathMethod.PublicTransportDay,PathMethod.PublicTransportNight})
         {
             var original=new PathfindParameters{m_Methods=time|PathMethod.Pedestrian|PathMethod.Road|PathMethod.Parking|PathMethod.Taxi|PathMethod.Bicycle,m_MaxCost=1234,m_PathfindFlags=PathfindFlags.Stable};
-            object[] args={original,null}; Check((bool)prefer.Invoke(null,args),"Transit preference eligible");
-            var preferred=(PathfindParameters)args[1];
+            object[] args={original,CitizenTransportMode.PreferPublicTransportation,null};
+            Check((bool)route.Invoke(null,args),"Transit preference eligible");
+            var preferred=(PathfindParameters)args[2];
             Check(preferred.m_Methods==(time|PathMethod.Pedestrian|PathMethod.Bicycle),"Transit methods, day/night and bicycle preserved");
             foreach(var field in typeof(PathfindParameters).GetFields()) if(field.Name!="m_Methods") Check(Equals(field.GetValue(original),field.GetValue(preferred)),"Preserve route parameter "+field.Name);
             foreach(var noPreference in new[]{new PathfindParameters{m_Methods=PathMethod.Road},new PathfindParameters{m_Methods=time|PathMethod.Pedestrian},new PathfindParameters{m_Methods=original.m_Methods,m_PathfindFlags=PathfindFlags.IgnorePath},new PathfindParameters{m_Methods=original.m_Methods,m_PathfindFlags=PathfindFlags.SkipPathfind}})
             {
-                object[] unchanged={noPreference,null};Check(!(bool)prefer.Invoke(null,unchanged) && noPreference.Equals(unchanged[1]),"Ineligible route unchanged");
+                object[] unchanged={noPreference,CitizenTransportMode.PreferPublicTransportation,null};
+                Check(!(bool)route.Invoke(null,unchanged) && noPreference.Equals(unchanged[2]),"Ineligible route unchanged");
             }
         }
         var fallback=transit.GetMethod("NeedsFallback",hidden);
         Check((bool)fallback.Invoke(null,new object[]{new PathfindResult{m_Duration=-1}}),"Missing transit route falls back");
         Check(!(bool)fallback.Invoke(null,new object[]{new PathfindResult{m_Duration=0}}),"Valid zero-distance route succeeds");
         Check((bool)fallback.Invoke(null,new object[]{new PathfindResult{m_Duration=10,m_ErrorCode=ErrorCode.TooManyEndAccessRequirements}}),"Native path error falls back");
+        var allowsFallback=transit.GetMethod("AllowsPendingPreferenceFallback",hidden);
+        foreach(CitizenTransportMode current in Enum.GetValues(typeof(CitizenTransportMode)))
+        foreach(bool active in new[]{false,true})
+        {
+            bool allowed=(bool)allowsFallback.Invoke(null,new object[]{current,active});
+            Check(allowed==(!active || current!=CitizenTransportMode.PublicTransportationOnly),
+                "Current strict selection prevents a pending preference request from retrying by car");
+        }
+        const PathMethod banned=PathMethod.Road|PathMethod.MediumRoad|PathMethod.Taxi|PathMethod.Parking|PathMethod.SpecialParking;
+        foreach(PathMethod time in new[]{(PathMethod)0,PathMethod.PublicTransportDay,PathMethod.PublicTransportNight,PathMethod.PublicTransportDay|PathMethod.PublicTransportNight})
+        foreach(PathMethod bike in new[]{(PathMethod)0,PathMethod.Bicycle|PathMethod.BicycleParking})
+        foreach(PathMethod road in new[]{PathMethod.Road,PathMethod.MediumRoad,PathMethod.Taxi,PathMethod.Parking,PathMethod.SpecialParking,banned})
+        {
+            var original=new PathfindParameters{m_Methods=PathMethod.Pedestrian|time|bike|road,m_MaxCost=4321,m_PathfindFlags=PathfindFlags.Stable};
+            object[] strictArgs={original,CitizenTransportMode.PublicTransportationOnly,null};
+            Check((bool)route.Invoke(null,strictArgs),"Strict citizen trip restriction applies with or without transit");
+            var restricted=(PathfindParameters)strictArgs[2];
+            Check((restricted.m_Methods&banned)==0,"Strict route excludes personal driving, taxi and car parking");
+            Check(restricted.m_Methods==(PathMethod.Pedestrian|time|bike),"Whole-trip walking/cycling and available day/night transit preserved");
+            foreach(var field in typeof(PathfindParameters).GetFields()) if(field.Name!="m_Methods") Check(Equals(field.GetValue(original),field.GetValue(restricted)),"Strict keeps native route parameter "+field.Name);
+            object[] normalArgs={original,CitizenTransportMode.Normal,null};
+            Check(!(bool)route.Invoke(null,normalArgs) && original.Equals(normalArgs[2]),"Normal travel parameters unchanged");
+        }
+        foreach(var original in new[]{new PathfindParameters{m_Methods=PathMethod.Road},new PathfindParameters{m_Methods=PathMethod.Pedestrian|PathMethod.Bicycle},new PathfindParameters{m_Methods=PathMethod.Pedestrian|PathMethod.Road,m_PathfindFlags=PathfindFlags.IgnorePath},new PathfindParameters{m_Methods=PathMethod.Pedestrian|PathMethod.Road,m_PathfindFlags=PathfindFlags.SkipPathfind}})
+        {
+            object[] unchanged={original,CitizenTransportMode.PublicTransportationOnly,null};
+            Check(!(bool)route.Invoke(null,unchanged) && original.Equals(unchanged[2]),"Vehicle-only, existing path, and already car-free request unchanged");
+        }
+        // Exercise actual settings-reader migration, including the old omitted true default.
+        for(int version=0;version<=10;version++)
+        foreach(string saved in new[]{"{}","{\"PreferPublicTransportation\":true}","{\"PreferPublicTransportation\":false}"})
+        {
+            var migrated=NewSettings();prepareUpgrade.Invoke(migrated,new object[]{version});
+            JSON.WriteInto(JSON.Load(saved),ref migrated);finishUpgrade.Invoke(migrated,new object[]{version});
+            bool preferred=saved.Contains("true") || (saved=="{}" && version>=2);
+            Check(migrated.CitizenTransportation==(preferred?CitizenTransportMode.PreferPublicTransportation:CitizenTransportMode.Normal),"Old transit checkbox migration "+version+" "+saved);
+            Check(!migrated.PreferPublicTransportation && migrated.DefaultsVersion==11,"Legacy checkbox cleared; schema advanced");
+        }
+        foreach(int selected in new[]{0,1,2,-1,99})
+        {
+            var migrated=NewSettings();prepareUpgrade.Invoke(migrated,new object[]{11});
+            JSON.WriteInto(JSON.Load("{\"CitizenTransportation\":"+selected+",\"PreferPublicTransportation\":true}"),ref migrated);
+            finishUpgrade.Invoke(migrated,new object[]{11});
+            Check((int)migrated.CitizenTransportation==(selected<0 || selected>2?0:selected),"Saved new choice wins over legacy checkbox; invalid value becomes Normal");
+        }
+        Check(!Controls.Any(p=>p.Name=="PreferPublicTransportation"),"Old travel checkbox hidden");
+        Check(label("CitizenTransportation")=="Citizen Transportation","Travel dropdown label resolves");
+        foreach(CitizenTransportMode mode in Enum.GetValues(typeof(CitizenTransportMode))) Check(labels.ContainsKey(s.GetEnumValueLocaleID(mode)),"Travel choice label resolves");
+        Check(labels[s.GetOptionDescLocaleID("CitizenTransportation")].Contains("Walking and cycling are allowed for the whole trip."),"Whole-trip active travel explained");
+        Check(labels[s.GetOptionDescLocaleID("CitizenTransportation")].Contains("A missing route can prevent travel"),"Strict routing limitation explained");
         var stock=asm.GetType("StuntYourGrowth.ResourceStockGuard");
         var stockable=(Func<Resource,bool>)Delegate.CreateDelegate(typeof(Func<Resource,bool>),stock.GetMethod("Stockable",hidden));
         Check(!stockable(Resource.Money) && !stockable(Resource.NoResource) && !stockable(Resource.Oil|Resource.Ore),"Money and combined flags cannot be refilled");
